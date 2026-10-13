@@ -1,0 +1,13 @@
+backend/.env
+backend/venv
+frontend/node_modules
+/package.json
+/package-lock.json
+/node_modules
+node_modules
+__pycache__
+backend/backend/__pycache__/venv/
+.venv/
+__pycache__/
+*.pyc
+.env
