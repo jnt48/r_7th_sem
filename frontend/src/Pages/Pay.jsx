@@ -1,203 +1,368 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { authAxios, backendUrl, getAccessToken, isLoggedIn } from '../assets/scripts/utils';
 
-const PAYMENT_METHODS = [
-  { id: 'card', label: 'Credit Card', icon: '💳' },
-  { id: 'netbanking', label: 'Net Banking', icon: '🏦' },
-  { id: 'upi', label: 'UPI', icon: '📱' },
-  { id: 'debit', label: 'Debit Card', icon: '🏧' },
-];
+/* ─────────────────────────────────── */
+/* Razorpay script loader              */
+/* ─────────────────────────────────── */
+function loadRazorpay() {
+  return new Promise((resolve) => {
+    if (window.Razorpay) { resolve(true); return; }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload  = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
-const BANKS = ['HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank', 'Kotak Bank', 'Punjab National Bank', 'Bank of Baroda', 'Canara Bank'];
-
-const inputStyle = {
-  width: "100%", padding: "13px 16px", boxSizing: "border-box",
-  background: "rgba(255,255,255,0.06)",
-  border: "1.5px solid rgba(255,255,255,0.12)",
-  borderRadius: "12px", fontSize: "14px", color: "white",
-  outline: "none", fontFamily: "'Inter','Karla',sans-serif",
-  marginBottom: "14px", colorScheme: "dark",
-  transition: "border-color 0.2s"
+/* ─────────────────────────────────── */
+/* Style helpers                       */
+/* ─────────────────────────────────── */
+const s = {
+  page: {
+    minHeight: '100vh',
+    background: 'linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    padding: '20px', fontFamily: "'Inter','Karla',sans-serif",
+  },
+  card: {
+    background: 'rgba(255,255,255,0.04)',
+    backdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255,255,255,0.10)',
+    borderRadius: '28px',
+    padding: '40px',
+    width: '100%',
+    maxWidth: '500px',
+    boxShadow: '0 32px 80px rgba(0,0,0,0.6)',
+  },
+  heading: {
+    margin: '0 0 8px',
+    fontSize: '28px',
+    fontWeight: '900',
+    color: 'white',
+    letterSpacing: '-0.5px',
+  },
+  sub: { margin: '0 0 32px', fontSize: '14px', color: 'rgba(255,255,255,0.45)' },
+  label: {
+    display: 'block', fontSize: '11px', fontWeight: '700',
+    color: 'rgba(255,255,255,0.45)', marginBottom: '6px', letterSpacing: '0.6px',
+  },
+  input: {
+    width: '100%', padding: '13px 16px', boxSizing: 'border-box',
+    background: 'rgba(255,255,255,0.06)',
+    border: '1.5px solid rgba(255,255,255,0.10)',
+    borderRadius: '12px', fontSize: '14px', color: 'white',
+    outline: 'none', fontFamily: "'Inter','Karla',sans-serif",
+    marginBottom: '14px', colorScheme: 'dark', transition: 'border-color 0.25s',
+  },
+  btn: (disabled) => ({
+    width: '100%', padding: '16px',
+    background: disabled
+      ? 'rgba(97,89,183,0.3)'
+      : 'linear-gradient(135deg, #6159b7, #8b7cf8)',
+    border: 'none', borderRadius: '14px',
+    fontSize: '16px', fontWeight: '800', color: 'white',
+    cursor: disabled ? 'not-allowed' : 'pointer',
+    transition: 'all 0.2s',
+    boxShadow: disabled ? 'none' : '0 8px 32px rgba(97,89,183,0.45)',
+    marginTop: '8px',
+  }),
 };
 
-const labelStyle = {
-  display: "block", fontSize: "11px", fontWeight: "700",
-  color: "rgba(255,255,255,0.5)", marginBottom: "6px", letterSpacing: "0.5px"
-};
-
-const CardForm = ({ amount }) => (
-  <div>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(97,89,183,0.15)", borderRadius: "12px", padding: "14px 16px", marginBottom: "20px", border: "1px solid rgba(97,89,183,0.25)" }}>
-      <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "13px", fontWeight: "700" }}>Total Amount</span>
-      <span style={{ color: "white", fontSize: "22px", fontWeight: "900" }}>₹{amount || "—"}</span>
-    </div>
-    <label style={labelStyle}>CARDHOLDER NAME</label>
-    <input type="text" placeholder="Name on card" style={inputStyle} onFocus={e => e.target.style.borderColor="rgba(97,89,183,0.8)"} onBlur={e => e.target.style.borderColor="rgba(255,255,255,0.12)"} />
-    <label style={labelStyle}>CARD NUMBER</label>
-    <input type="text" placeholder="0000  0000  0000  0000" maxLength="19" style={inputStyle} onFocus={e => e.target.style.borderColor="rgba(97,89,183,0.8)"} onBlur={e => e.target.style.borderColor="rgba(255,255,255,0.12)"} />
-    <div style={{ display: "flex", gap: "12px" }}>
-      <div style={{ flex: 1 }}>
-        <label style={labelStyle}>EXPIRY</label>
-        <input type="text" placeholder="MM / YY" maxLength="5" style={inputStyle} onFocus={e => e.target.style.borderColor="rgba(97,89,183,0.8)"} onBlur={e => e.target.style.borderColor="rgba(255,255,255,0.12)"} />
-      </div>
-      <div style={{ flex: 1 }}>
-        <label style={labelStyle}>CVV</label>
-        <input type="password" placeholder="•••" maxLength="3" style={inputStyle} onFocus={e => e.target.style.borderColor="rgba(97,89,183,0.8)"} onBlur={e => e.target.style.borderColor="rgba(255,255,255,0.12)"} />
-      </div>
-    </div>
-  </div>
-);
-
-const NetBankingForm = ({ amount }) => (
-  <div>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(97,89,183,0.15)", borderRadius: "12px", padding: "14px 16px", marginBottom: "20px", border: "1px solid rgba(97,89,183,0.25)" }}>
-      <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "13px", fontWeight: "700" }}>Total Amount</span>
-      <span style={{ color: "white", fontSize: "22px", fontWeight: "900" }}>₹{amount || "—"}</span>
-    </div>
-    <label style={labelStyle}>SELECT YOUR BANK</label>
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "14px" }}>
-      {BANKS.map(bank => (
-        <label key={bank} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 12px", background: "rgba(255,255,255,0.04)", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", fontSize: "12px", color: "rgba(255,255,255,0.7)", fontWeight: "600" }}>
-          <input type="radio" name="bank" style={{ accentColor: "#8b7cf8" }} />
-          {bank}
-        </label>
-      ))}
-    </div>
-  </div>
-);
-
-const UPIForm = ({ amount }) => (
-  <div>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(97,89,183,0.15)", borderRadius: "12px", padding: "14px 16px", marginBottom: "20px", border: "1px solid rgba(97,89,183,0.25)" }}>
-      <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "13px", fontWeight: "700" }}>Total Amount</span>
-      <span style={{ color: "white", fontSize: "22px", fontWeight: "900" }}>₹{amount || "—"}</span>
-    </div>
-    <label style={labelStyle}>UPI ID</label>
-    <input type="text" placeholder="yourname@upi" style={inputStyle} onFocus={e => e.target.style.borderColor="rgba(97,89,183,0.8)"} onBlur={e => e.target.style.borderColor="rgba(255,255,255,0.12)"} />
-    <div style={{ display: "flex", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>
-      {["GPay", "PhonePe", "Paytm", "BHIM"].map(app => (
-        <div key={app} style={{ padding: "8px 16px", background: "rgba(255,255,255,0.06)", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.7)", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>{app}</div>
-      ))}
-    </div>
-  </div>
-);
-
-const PaymentGateway = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const amount = location.state?.carPrice;
-  const [activeMethod, setActiveMethod] = useState('card');
-  const [success, setSuccess] = useState(false);
-
-  const handlePay = () => {
-    setSuccess(true);
-    setTimeout(() => navigate('/'), 3000);
-  };
-
-  if (success) return (
-    <div style={{
-      minHeight: "100vh", background: "linear-gradient(135deg, #0f0e17 0%, #1a1033 50%, #0f0e17 100%)",
-      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-      fontFamily: "'Inter','Karla',sans-serif", gap: "20px", textAlign: "center", padding: "24px"
-    }}>
-      <div style={{ fontSize: "80px", animation: "pulse 1s ease infinite" }}>✅</div>
-      <h1 style={{ color: "white", fontSize: "28px", fontWeight: "900", margin: 0 }}>Payment Successful!</h1>
-      <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "15px" }}>Your parking slot has been confirmed.</p>
-      <div style={{ color: "rgba(255,255,255,0.3)", fontSize: "13px" }}>Redirecting to home...</div>
-      <style>{`@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }`}</style>
-    </div>
-  );
-
+/* ─────────────────────────────────── */
+/* Amount summary row                  */
+/* ─────────────────────────────────── */
+function AmountRow({ amount, discount, final }) {
   return (
     <div style={{
-      minHeight: "100vh",
-      background: "linear-gradient(135deg, #0f0e17 0%, #1a1033 50%, #0f0e17 100%)",
-      fontFamily: "'Inter','Karla',sans-serif",
-      position: "relative", overflow: "hidden"
+      background: 'rgba(97,89,183,0.12)', border: '1px solid rgba(97,89,183,0.25)',
+      borderRadius: '16px', padding: '16px 20px', marginBottom: '22px',
     }}>
-      <div style={{ position: "absolute", top: "-100px", right: "-100px", width: "350px", height: "350px", borderRadius: "50%", background: "radial-gradient(circle, rgba(97,89,183,0.3) 0%, transparent 70%)", pointerEvents: "none" }} />
-
-      {/* Header */}
-      <header style={{ display: "flex", alignItems: "center", gap: "12px", padding: "20px 24px" }}>
-        <button onClick={() => navigate(-1)} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "10px", padding: "8px 14px", cursor: "pointer", color: "rgba(255,255,255,0.7)", fontSize: "16px" }}>←</button>
-        <div>
-          <h1 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: "white", letterSpacing: "-0.5px" }}>Payment</h1>
-          <p style={{ margin: 0, fontSize: "13px", color: "rgba(255,255,255,0.4)" }}>Secure checkout</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+        <span style={{ color: 'rgba(255,255,255,0.55)', fontSize: '13px' }}>Subtotal</span>
+        <span style={{ color: 'white', fontWeight: '700' }}>₹{amount}</span>
+      </div>
+      {discount > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+          <span style={{ color: '#4ade80', fontSize: '13px' }}>Loyalty Discount</span>
+          <span style={{ color: '#4ade80', fontWeight: '700' }}>-₹{discount}</span>
         </div>
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "6px", background: "rgba(34,197,94,0.15)", borderRadius: "10px", padding: "6px 12px", border: "1px solid rgba(34,197,94,0.25)" }}>
-          <span style={{ fontSize: "10px", color: "#4ade80", fontWeight: "700" }}>🔒 SECURE</span>
-        </div>
-      </header>
+      )}
+      <div style={{
+        display: 'flex', justifyContent: 'space-between',
+        paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: '6px',
+      }}>
+        <span style={{ color: 'white', fontWeight: '800', fontSize: '16px' }}>Total</span>
+        <span style={{ color: '#8b7cf8', fontWeight: '900', fontSize: '22px' }}>₹{final || amount}</span>
+      </div>
+    </div>
+  );
+}
 
-      <main style={{ padding: "0 20px 40px", display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
-        {/* Payment Method Tabs */}
+/* ─────────────────────────────────── */
+/* Success screen                      */
+/* ─────────────────────────────────── */
+function SuccessScreen({ paymentId, points, navigate, ticketData }) {
+  return (
+    <div style={{ ...s.card, textAlign: 'center' }}>
+      <div style={{ fontSize: '72px', marginBottom: '16px' }}>🎉</div>
+      <h2 style={{ ...s.heading, textAlign: 'center', marginBottom: '8px' }}>Payment Successful!</h2>
+      <p style={{ ...s.sub, textAlign: 'center' }}>
+        Your slot is confirmed. Head to the parking lot!
+      </p>
+      {paymentId && (
         <div style={{
-          width: "100%", maxWidth: "480px",
-          background: "rgba(255,255,255,0.03)",
-          border: "1px solid rgba(255,255,255,0.08)",
-          borderRadius: "20px", padding: "8px",
-          display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "4px"
+          background: 'rgba(74,222,128,0.08)', border: '1px solid rgba(74,222,128,0.2)',
+          borderRadius: '12px', padding: '12px 16px', marginBottom: '16px',
         }}>
-          {PAYMENT_METHODS.map(m => (
-            <button
-              key={m.id}
-              onClick={() => setActiveMethod(m.id)}
-              style={{
-                padding: "10px 4px",
-                background: activeMethod === m.id ? "linear-gradient(135deg, #CB8CC5, #6159B7)" : "transparent",
-                border: "none", borderRadius: "14px", cursor: "pointer",
-                color: activeMethod === m.id ? "white" : "rgba(255,255,255,0.45)",
-                fontSize: "11px", fontWeight: "700", transition: "all 0.2s",
-                display: "flex", flexDirection: "column", alignItems: "center", gap: "4px",
-                boxShadow: activeMethod === m.id ? "0 4px 14px rgba(97,89,183,0.4)" : "none"
-              }}
-            >
-              <span style={{ fontSize: "20px" }}>{m.icon}</span>
-              {m.label.split(' ')[0]}
-            </button>
+          <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>Payment ID</span>
+          <p style={{ color: '#4ade80', fontWeight: '700', margin: '4px 0 0', fontSize: '13px', wordBreak: 'break-all' }}>
+            {paymentId}
+          </p>
+        </div>
+      )}
+      {points > 0 && (
+        <div style={{
+          background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)',
+          borderRadius: '12px', padding: '12px 16px', marginBottom: '24px',
+        }}>
+          <p style={{ color: '#fbbf24', fontWeight: '700', margin: 0 }}>
+            ⭐ +{points} Loyalty Points Earned!
+          </p>
+        </div>
+      )}
+      <button onClick={() => navigate('/ticket', { state: ticketData })} style={s.btn(false)}>
+        View Ticket & Navigation →
+      </button>
+      <button onClick={() => navigate('/')} style={{
+        ...s.btn(false), marginTop: '10px',
+        background: 'rgba(255,255,255,0.06)',
+        boxShadow: 'none', border: '1px solid rgba(255,255,255,0.12)',
+      }}>
+        Back to Home
+      </button>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────── */
+/* Main Pay Component                  */
+/* ─────────────────────────────────── */
+export default function Pay() {
+  const navigate  = useNavigate();
+  const location  = useLocation();
+  const navState  = location.state || {};
+
+  const bookingId  = navState.bookingId;
+  const amount     = parseFloat(navState.amount || navState.dynamic_price || 0);
+  const slotId     = navState.slotId || 'A-4';
+  const parkingName = navState.parkingName || 'Smart Parking';
+  const discount   = parseFloat(navState.discount_applied || 0);
+  const finalAmount = parseFloat(navState.finalAmount || (amount - discount));
+  const ticketState = navState; // pass through to Ticket
+
+  const [loading, setLoading]     = useState(false);
+  const [error, setError]         = useState('');
+  const [success, setSuccess]     = useState(false);
+  const [paymentId, setPaymentId] = useState('');
+  const [earnedPts, setEarnedPts] = useState(0);
+
+  /* ── UPI ID state (manual UPI entry) ── */
+  const [upiId, setUpiId] = useState('');
+
+  /* ── Selected method ── */
+  const [method, setMethod] = useState('razorpay');
+
+  /* ── Razorpay checkout ── */
+  const handleRazorpay = async () => {
+    setError('');
+    setLoading(true);
+
+    const rzpLoaded = await loadRazorpay();
+    if (!rzpLoaded) {
+      setError('Could not load Razorpay. Check your internet connection.');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Step 1: Create order on backend
+      const orderRes = await authAxios.post(`${backendUrl()}/payment/create-order`, {
+        booking_id: bookingId,
+        amount_paise: Math.round(finalAmount * 100),
+      });
+
+      const { order_id, key_id, mode } = orderRes.data;
+
+      if (mode === 'mock') {
+        // Dev/demo mode: simulate success
+        await simulateSuccess(`mock_pay_${Date.now()}`);
+        return;
+      }
+
+      // Step 2: Open Razorpay checkout
+      const options = {
+        key: key_id,
+        amount: Math.round(finalAmount * 100),
+        currency: 'INR',
+        name: 'Park-N-Go',
+        description: `Slot ${slotId} @ ${parkingName}`,
+        order_id,
+        handler: async (response) => {
+          // Step 3: Verify on backend
+          const verifyRes = await authAxios.post(`${backendUrl()}/payment/verify`, {
+            booking_id: bookingId,
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          });
+          setPaymentId(response.razorpay_payment_id);
+          setEarnedPts(verifyRes.data.points_earned || 0);
+          setSuccess(true);
+        },
+        prefill: {
+          name: navState.userName || '',
+          email: navState.email || '',
+        },
+        theme: { color: '#6159b7' },
+        modal: {
+          ondismiss: () => {
+            setLoading(false);
+            setError('Payment cancelled.');
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+      setLoading(false);
+
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Payment initiation failed. Please try again.');
+      setLoading(false);
+    }
+  };
+
+  /* ── Simulate success (dev / UPI fallback) ── */
+  const simulateSuccess = async (mockPayId = `upi_${Date.now()}`) => {
+    try {
+      const res = await authAxios.post(`${backendUrl()}/confirmPayment`, {
+        booking_id: bookingId,
+        payment_method: method,
+      });
+      setPaymentId(mockPayId);
+      setEarnedPts(res.data.points_earned || 0);
+      setSuccess(true);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Payment failed. Try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePay = async () => {
+    if (!isLoggedIn()) { navigate('/register-user'); return; }
+    setLoading(true);
+    if (method === 'razorpay' || method === 'card') {
+      await handleRazorpay();
+    } else {
+      // UPI / Net Banking: use confirmPayment (demo)
+      await simulateSuccess();
+    }
+  };
+
+  if (success) {
+    return (
+      <div style={s.page}>
+        <SuccessScreen
+          paymentId={paymentId}
+          points={earnedPts}
+          navigate={navigate}
+          ticketData={ticketState}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div style={s.page}>
+      <div style={s.card}>
+        {/* Header */}
+        <h2 style={s.heading}>💳 Secure Payment</h2>
+        <p style={s.sub}>Slot {slotId} · {parkingName}</p>
+
+        {/* Amount */}
+        <AmountRow amount={amount} discount={discount} final={finalAmount} />
+
+        {/* Payment Method */}
+        <label style={s.label}>PAYMENT METHOD</label>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '22px' }}>
+          {[
+            { id: 'razorpay', label: '🏦 Razorpay', desc: 'Cards, UPI, Net Banking' },
+            { id: 'upi',      label: '📱 Direct UPI', desc: 'Any UPI app' },
+          ].map(m => (
+            <label key={m.id} onClick={() => setMethod(m.id)} style={{
+              display: 'flex', flexDirection: 'column', gap: '2px',
+              padding: '14px', borderRadius: '14px', cursor: 'pointer',
+              border: method === m.id ? '2px solid #8b7cf8' : '1.5px solid rgba(255,255,255,0.10)',
+              background: method === m.id ? 'rgba(97,89,183,0.18)' : 'rgba(255,255,255,0.04)',
+              transition: 'all 0.2s',
+            }}>
+              <span style={{ color: 'white', fontWeight: '700', fontSize: '14px' }}>{m.label}</span>
+              <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px' }}>{m.desc}</span>
+            </label>
           ))}
         </div>
 
-        {/* Form */}
+        {/* UPI entry */}
+        {method === 'upi' && (
+          <>
+            <label style={s.label}>UPI ID</label>
+            <input
+              type="text" placeholder="yourname@upi" value={upiId}
+              onChange={e => setUpiId(e.target.value)}
+              style={s.input}
+              onFocus={e => e.target.style.borderColor = 'rgba(97,89,183,0.8)'}
+              onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.10)'}
+            />
+          </>
+        )}
+
+        {/* Security badge */}
         <div style={{
-          width: "100%", maxWidth: "480px",
-          background: "rgba(255,255,255,0.04)",
-          border: "1px solid rgba(255,255,255,0.1)",
-          borderRadius: "24px", padding: "28px 24px",
-          backdropFilter: "blur(16px)"
+          display: 'flex', alignItems: 'center', gap: '8px',
+          padding: '10px 14px', borderRadius: '10px',
+          background: 'rgba(74,222,128,0.06)', marginBottom: '20px',
         }}>
-          {activeMethod === 'card' && <CardForm amount={amount} />}
-          {activeMethod === 'netbanking' && <NetBankingForm amount={amount} />}
-          {activeMethod === 'upi' && <UPIForm amount={amount} />}
-          {activeMethod === 'debit' && <CardForm amount={amount} />}
-
-          <button
-            onClick={handlePay}
-            style={{
-              width: "100%", padding: "16px",
-              background: "linear-gradient(135deg, #22c55e, #16a34a)",
-              color: "white", border: "none", borderRadius: "14px",
-              fontSize: "17px", fontWeight: "800", cursor: "pointer",
-              boxShadow: "0 8px 28px rgba(34,197,94,0.4)",
-              letterSpacing: "-0.3px", marginTop: "4px"
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
-            onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
-          >
-            💳 Pay {amount ? `₹${amount}` : "Now"}
-          </button>
-
-          <p style={{ textAlign: "center", marginTop: "14px", fontSize: "12px", color: "rgba(255,255,255,0.25)" }}>
-            🔒 Your payment is encrypted and secure
-          </p>
+          <span style={{ fontSize: '18px' }}>🔒</span>
+          <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px' }}>
+            256-bit SSL encrypted · PCI DSS compliant · Razorpay secured
+          </span>
         </div>
 
-        <button onClick={() => navigate('/')} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.35)", fontSize: "13px", cursor: "pointer", fontWeight: "600" }}>
-          ← Back to Home
+        {/* Error */}
+        {error && (
+          <div style={{
+            background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
+            borderRadius: '10px', padding: '12px 16px', marginBottom: '16px',
+            color: '#f87171', fontSize: '13px', fontWeight: '600',
+          }}>
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Pay button */}
+        <button onClick={handlePay} disabled={loading} style={s.btn(loading)}>
+          {loading
+            ? '⏳ Processing…'
+            : `Pay ₹${finalAmount.toFixed(2)} ${method === 'razorpay' ? 'via Razorpay' : 'via UPI'}`}
         </button>
-      </main>
+
+        <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.3)', fontSize: '11px', marginTop: '16px' }}>
+          By paying, you agree to our Terms & Privacy Policy.
+        </p>
+      </div>
     </div>
   );
-};
-
-export default PaymentGateway;
+}

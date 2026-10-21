@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/logo.png";
 import car from "../assets/CarTest.gif";
+import NotificationBell from "../Components/NotificationBell";
+import { getAccessToken } from "../assets/scripts/utils";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -58,7 +60,8 @@ const LandingPage = () => {
           }}>Park-N-Go</span>
         </div>
 
-        <div style={{ position: "relative" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", position: "relative" }}>
+          {getAccessToken() && <NotificationBell />}
           <button
             onClick={() => setMenuOpen(p => !p)}
             style={{
@@ -70,22 +73,33 @@ const LandingPage = () => {
           >☰ Menu</button>
           {menuOpen && (
             <div style={{
-              position: "absolute", top: "44px", right: 0, minWidth: "160px",
+              position: "absolute", top: "44px", right: 0, minWidth: "190px",
               background: "rgba(20,18,40,0.95)", backdropFilter: "blur(16px)",
               border: "1px solid rgba(255,255,255,0.1)", borderRadius: "14px",
               padding: "6px", boxShadow: "0 16px 48px rgba(0,0,0,0.4)", zIndex: 100
             }}>
-              <button
-                onClick={() => navigate('/admin/login')}
-                style={{
-                  width: "100%", padding: "10px 14px", textAlign: "left",
-                  background: "none", border: "none", color: "rgba(255,255,255,0.8)",
-                  fontSize: "13px", fontWeight: "600", cursor: "pointer", borderRadius: "10px",
-                  transition: "background 0.15s"
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = "rgba(97,89,183,0.3)"}
-                onMouseLeave={e => e.currentTarget.style.background = "none"}
-              >🔐 Admin Controls</button>
+              {[
+                { label: "🗺️ Find Parking", path: "/maps" },
+                { label: "🅿️ Live Cards", path: "/parkings-cards" },
+                { label: "📊 AI Demand Forecast", path: "/forecast" },
+                { label: "⭐ Loyalty Points", path: "/loyalty" },
+                { label: "🔐 Admin Controls", path: "/admin/login" },
+              ].map((item, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => { setMenuOpen(false); navigate(item.path); }}
+                  style={{
+                    width: "100%", padding: "9px 12px", textAlign: "left",
+                    background: "none", border: "none", color: "rgba(255,255,255,0.85)",
+                    fontSize: "12px", fontWeight: "600", cursor: "pointer", borderRadius: "8px",
+                    transition: "background 0.15s", display: "flex", alignItems: "center", gap: "8px"
+                  }}
+                  onMouseEnter={e => e.currentTarget.style.background = "rgba(97,89,183,0.3)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "none"}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           )}
         </div>

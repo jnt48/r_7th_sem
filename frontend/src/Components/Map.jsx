@@ -26,14 +26,14 @@ const MergedComponent = () => {
   const location = useLocation();
 
   const { lat: initialLat, lng: initialLng } = location.state || {
-    lat: 20.5937, // Default latitude (India)
-    lng: 78.9629, // Default longitude (India)
+    lat: 21.1764, // RCOEM, Katol Road, Nagpur
+    lng: 79.0607,
   };
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
-  const [lat, setLat] = useState(initialLat); // Use initialLat as default
-  const [lng, setLng] = useState(initialLng); // Use initialLng as default
+  const [lat, setLat] = useState(initialLat || 21.1764);
+  const [lng, setLng] = useState(initialLng || 79.0607);
   const [address, setAddress] = useState("");
   const [selectedStore, setSelectedStore] = useState(null);
   const [storeList, setStoreList] = useState([]);

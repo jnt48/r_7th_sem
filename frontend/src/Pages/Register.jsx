@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import logo from "../assets/logo.png";
 import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
-import { backendUrl } from "../assets/scripts/utils";
+import { backendUrl, saveTokens } from "../assets/scripts/utils";
 
 const InputField = ({ label, id, type = "text", value, onChange, placeholder, error }) => {
   const [focused, setFocused] = useState(false);
@@ -32,6 +32,7 @@ const Register = () => {
   const [formData, setFormData] = useState({ username: "", email: "", password: "" });
   const [formErrors, setFormErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(null);
   const navigate = useNavigate();
 
   const handleInputChange = (e) => {
@@ -56,13 +57,24 @@ const Register = () => {
     e.preventDefault();
     if (!validateForm()) return;
     setLoading(true);
-    axios.post(`${backendUrl()}/register`, formData, { headers: { 'Content-Type': 'application/json' } })
+
+    // Use the new JWT driver-register endpoint
+    axios.post(`${backendUrl()}/auth/register-driver`, formData, {
+      headers: { 'Content-Type': 'application/json' },
+    })
       .then((res) => {
-        if (res.data && res.data.message) alert(res.data.message);
-        navigate('/book');
+        // Save JWT tokens for subsequent authenticated calls
+        if (res.data.access) {
+          saveTokens({ access: res.data.access, refresh: res.data.refresh });
+        }
+        setSuccess({
+          points: res.data.loyalty_points || 100,
+        });
+        setTimeout(() => navigate('/book'), 2000);
       })
       .catch((err) => {
-        alert(err.response?.data?.message || "An error occurred. Please try again.");
+        const msg = err.response?.data?.message || "An error occurred. Please try again.";
+        alert(msg);
         setLoading(false);
       });
   };
@@ -75,6 +87,7 @@ const Register = () => {
       fontFamily: "'Inter','Karla',sans-serif",
       position: "relative", overflow: "hidden"
     }}>
+      {/* Decorative blobs */}
       <div style={{ position: "absolute", top: "-100px", right: "-100px", width: "350px", height: "350px", borderRadius: "50%", background: "radial-gradient(circle, rgba(203,140,197,0.3) 0%, transparent 70%)", pointerEvents: "none" }} />
       <div style={{ position: "absolute", bottom: "-60px", left: "-60px", width: "250px", height: "250px", borderRadius: "50%", background: "radial-gradient(circle, rgba(97,89,183,0.2) 0%, transparent 70%)", pointerEvents: "none" }} />
 
@@ -87,47 +100,78 @@ const Register = () => {
       </header>
 
       <main style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "24px", zIndex: 5 }}>
-        <div style={{
-          width: "100%", maxWidth: "400px",
-          background: "rgba(255,255,255,0.04)",
-          border: "1px solid rgba(255,255,255,0.1)",
-          borderRadius: "28px", padding: "36px 32px",
-          backdropFilter: "blur(20px)",
-          boxShadow: "0 24px 80px rgba(0,0,0,0.4)"
-        }}>
-          <div style={{ textAlign: "center", marginBottom: "32px" }}>
-            <div style={{ fontSize: "40px", marginBottom: "12px" }}>🚀</div>
-            <h1 style={{ margin: "0 0 8px", fontSize: "26px", fontWeight: "900", color: "white", letterSpacing: "-0.7px" }}>Create Account</h1>
-            <p style={{ margin: 0, fontSize: "14px", color: "rgba(255,255,255,0.45)", fontWeight: "500" }}>Join Park-N-Go to book parking spots</p>
+        {success ? (
+          /* ── Success Screen ── */
+          <div style={{
+            width: "100%", maxWidth: "400px", textAlign: "center",
+            background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)",
+            borderRadius: "28px", padding: "48px 32px", backdropFilter: "blur(20px)",
+            boxShadow: "0 24px 80px rgba(0,0,0,0.4)",
+          }}>
+            <div style={{ fontSize: "56px", marginBottom: "16px" }}>🎉</div>
+            <h2 style={{ margin: "0 0 8px", fontSize: "26px", fontWeight: "900", color: "white" }}>Welcome aboard!</h2>
+            <p style={{ margin: "0 0 24px", color: "rgba(255,255,255,0.55)", fontSize: "14px" }}>Your account is ready. Redirecting...</p>
+            <div style={{
+              background: "linear-gradient(135deg, rgba(97,89,183,0.3), rgba(203,140,197,0.2))",
+              border: "1px solid rgba(97,89,183,0.4)", borderRadius: "16px", padding: "20px",
+            }}>
+              <div style={{ fontSize: "32px", fontWeight: "900", color: "#a78bfa" }}>⭐ {success.points}</div>
+              <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.6)", marginTop: "4px" }}>Welcome bonus loyalty points!</div>
+            </div>
           </div>
+        ) : (
+          /* ── Register Form ── */
+          <div style={{
+            width: "100%", maxWidth: "400px",
+            background: "rgba(255,255,255,0.04)",
+            border: "1px solid rgba(255,255,255,0.1)",
+            borderRadius: "28px", padding: "36px 32px",
+            backdropFilter: "blur(20px)",
+            boxShadow: "0 24px 80px rgba(0,0,0,0.4)"
+          }}>
+            <div style={{ textAlign: "center", marginBottom: "28px" }}>
+              <div style={{ fontSize: "40px", marginBottom: "12px" }}>🚀</div>
+              <h1 style={{ margin: "0 0 8px", fontSize: "26px", fontWeight: "900", color: "white", letterSpacing: "-0.7px" }}>Create Account</h1>
+              <p style={{ margin: "0 0 16px", fontSize: "14px", color: "rgba(255,255,255,0.45)", fontWeight: "500" }}>Join Park-N-Go to book parking spots</p>
+              {/* Welcome bonus badge */}
+              <div style={{
+                display: "inline-flex", alignItems: "center", gap: "6px",
+                background: "linear-gradient(135deg, rgba(97,89,183,0.25), rgba(203,140,197,0.15))",
+                border: "1px solid rgba(97,89,183,0.4)", borderRadius: "20px",
+                padding: "6px 14px", fontSize: "12px", color: "#c4b5fd", fontWeight: "700",
+              }}>
+                ⭐ Get 100 free loyalty points on signup!
+              </div>
+            </div>
 
-          <form onSubmit={handleRegister}>
-            <InputField label="Username" id="username" value={formData.username} onChange={handleInputChange} placeholder="Choose a username" error={formErrors.username} />
-            <InputField label="Email" id="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="your@email.com" error={formErrors.email} />
-            <InputField label="Password" id="password" type="password" value={formData.password} onChange={handleInputChange} placeholder="Min. 6 characters" error={formErrors.password} />
+            <form onSubmit={handleRegister}>
+              <InputField label="Username" id="username" value={formData.username} onChange={handleInputChange} placeholder="Choose a username" error={formErrors.username} />
+              <InputField label="Email" id="email" type="email" value={formData.email} onChange={handleInputChange} placeholder="your@email.com" error={formErrors.email} />
+              <InputField label="Password" id="password" type="password" value={formData.password} onChange={handleInputChange} placeholder="Min. 6 characters" error={formErrors.password} />
 
-            <button
-              type="submit" disabled={loading}
-              style={{
-                width: "100%", padding: "15px",
-                background: loading ? "rgba(97,89,183,0.5)" : "linear-gradient(135deg, #CB8CC5, #6159B7)",
-                color: "white", border: "none", borderRadius: "14px",
-                fontSize: "16px", fontWeight: "800", cursor: loading ? "not-allowed" : "pointer",
-                marginTop: "8px", boxShadow: loading ? "none" : "0 6px 24px rgba(97,89,183,0.4)",
-                transition: "opacity 0.2s"
-              }}
-            >
-              {loading ? "Creating account..." : "Create Account →"}
-            </button>
-          </form>
+              <button
+                type="submit" disabled={loading}
+                style={{
+                  width: "100%", padding: "15px",
+                  background: loading ? "rgba(97,89,183,0.5)" : "linear-gradient(135deg, #CB8CC5, #6159B7)",
+                  color: "white", border: "none", borderRadius: "14px",
+                  fontSize: "16px", fontWeight: "800", cursor: loading ? "not-allowed" : "pointer",
+                  marginTop: "8px", boxShadow: loading ? "none" : "0 6px 24px rgba(97,89,183,0.4)",
+                  transition: "opacity 0.2s",
+                }}
+              >
+                {loading ? "Creating account..." : "Create Account →"}
+              </button>
+            </form>
 
-          <p style={{ textAlign: "center", marginTop: "24px", fontSize: "13px", color: "rgba(255,255,255,0.4)", fontWeight: "500" }}>
-            Already have an account?{" "}
-            <Link to="/book" style={{ color: "#a78bfa", fontWeight: "700", textDecoration: "none" }}>
-              Login here
-            </Link>
-          </p>
-        </div>
+            <p style={{ textAlign: "center", marginTop: "24px", fontSize: "13px", color: "rgba(255,255,255,0.4)", fontWeight: "500" }}>
+              Already have an account?{" "}
+              <Link to="/book" style={{ color: "#a78bfa", fontWeight: "700", textDecoration: "none" }}>
+                Login here
+              </Link>
+            </p>
+          </div>
+        )}
       </main>
 
       <footer style={{ textAlign: "center", padding: "16px", color: "rgba(255,255,255,0.2)", fontSize: "12px" }}>© 2024 Park-N-Go</footer>

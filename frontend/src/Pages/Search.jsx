@@ -10,19 +10,22 @@ const Search = ({ lat, lng, cityUser, stateUser }) => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (cityUser && stateUser) {
-      setLoading(true);
-      axios
-        .get(`${backendUrl()}/getParkings?lat=${lat}&long=${lng}&city=${cityUser}&state=${stateUser}`)
-        .then((response) => {
-          setParkingData(response.data.parkings);
-          setLoading(false);
-        })
-        .catch((error) => {
-          console.error("Error fetching parking data:", error);
-          setLoading(false);
-        });
-    }
+    setLoading(true);
+    const targetLat = lat || 21.1764;
+    const targetLng = lng || 79.0607;
+    const targetCity = cityUser || 'Nagpur';
+    const targetState = stateUser || 'Maharashtra';
+
+    axios
+      .get(`${backendUrl()}/getParkings?lat=${targetLat}&long=${targetLng}&city=${targetCity}&state=${targetState}`)
+      .then((response) => {
+        setParkingData(response.data.parkings || []);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error("Error fetching parking data:", error);
+        setLoading(false);
+      });
   }, [lat, lng, cityUser, stateUser]);
 
   const [filteredParkingData, setFilteredParkingData] = useState(parkingdata);

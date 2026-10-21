@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: parkingo-config
+  namespace: parkingo
+data:
+  DEBUG: "False"
+  ALLOWED_HOSTS: "*"
+  REDIS_URL: "redis://parkingo-redis:6379/0"
+  VAPID_CLAIM_EMAIL: "admin@parkingo.com"
+  CORS_ALLOW_ALL_ORIGINS: "True"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: parkingo-secrets
+  namespace: parkingo
+type: Opaque
+stringData:
+  DJANGO_SECRET_KEY: "prod-insecure-k8s-cluster-secret-replace-with-vault"
+  DATABASE_URL: "postgresql://parkingo:securepass@parkingo-postgres:5432/parkingo_db"

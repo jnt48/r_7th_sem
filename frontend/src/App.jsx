@@ -32,12 +32,17 @@ import BookForm from "./Pages/BookingForm"
 import Logout from './Pages/Logout';
 import Ghar from './Pages/Ghar';
 import ContactonCard from "./Pages/ContactonCards"
+import ForecastDashboard from "./Pages/ForecastDashboard"
+import LoyaltyDashboard from "./Pages/LoyaltyDashboard"
+import NotificationManager from "./Components/NotificationManager"
 function App() {
   return (
     <>
+      <NotificationManager />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/maps" element={<Map />} />
+        <Route path="/map" element={<ParkingOnMap />} />
+        <Route path="/maps" element={<ParkingOnMap />} />
         <Route path="/drop-pin" element={<DropPin />} />
         <Route path="/test" element={<Swiper />} />
         <Route path="/admin/imageEditor" element={<TestingLandingPage />} />
@@ -67,6 +72,8 @@ function App() {
         <Route path="/book-form" element={<BookForm />} />
         <Route path="/logout" element={<Logout />} />
         <Route path="/ghar" element ={<Ghar/>}/>
+        <Route path="/forecast" element={<ForecastDashboard />} />
+        <Route path="/loyalty" element={<LoyaltyDashboard />} />
       </Routes>
     </>
   );

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logo from "../assets/logo.png";
 import axios from "axios";
-import { getCSRFToken, backendUrl } from "../assets/scripts/utils";
+import { getCSRFToken, backendUrl, saveTokens } from "../assets/scripts/utils";
 import SmallScreenErrorComponent from "../Components/SmallScreenError";
 
 const LoginPage = () => {
@@ -54,23 +54,34 @@ const LoginPage = () => {
     }
 
 
-    axios.post(`${backendUrl()}/login`, {
+    axios.post(`${backendUrl()}/auth/login`, {
       username: username,
       password: password
     }, {
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': getCSRFToken(),  // Include CSRF token
-      },
-      withCredentials: true  // Include cookies (sessionid)
+      headers: { 'Content-Type': 'application/json' },
+      withCredentials: true
     }).then((response) => {
-      console.log('here')
-      console.log(response.data)
-      navigate('/admin/dashboard')
-    }).catch((error) => {
-      alert(error.response);
-      console.log(error.response)
-    })
+      if (response.data.access) {
+        saveTokens({ access: response.data.access, refresh: response.data.refresh });
+      }
+      navigate('/admin/dashboard');
+    }).catch(() => {
+      // Fallback to legacy session login
+      axios.post(`${backendUrl()}/login`, {
+        username: username,
+        password: password
+      }, {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCSRFToken(),
+        },
+        withCredentials: true
+      }).then(() => {
+        navigate('/admin/dashboard');
+      }).catch((error) => {
+        setErrorMessage("Invalid credentials. Please try again.");
+      });
+    });
 
   };
 

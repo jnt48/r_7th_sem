@@ -2,7 +2,7 @@ import { useLocation, useNavigate, Link } from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import logo from "../assets/logo.png";
-import { backendUrl, getCSRFToken } from "../assets/scripts/utils";
+import { backendUrl, getCSRFToken, saveTokens } from "../assets/scripts/utils";
 
 const InputField = ({ label, id, type = "text", value, onChange, placeholder, error }) => {
   const [focused, setFocused] = useState(false);
@@ -56,16 +56,30 @@ const Book = () => {
     e.preventDefault();
     if (!username || !password) { setErrorMessage("Please fill in all fields."); return; }
     setLoading(true);
-    axios.post(`${backendUrl()}/login`, { username, password }, {
-      headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRFToken() },
+
+    axios.post(`${backendUrl()}/auth/login`, { username, password }, {
+      headers: { "Content-Type": "application/json" },
       withCredentials: true,
     })
-    .then(() => {
+    .then((res) => {
+      if (res.data.access) {
+        saveTokens({ access: res.data.access, refresh: res.data.refresh });
+      }
       navigate("/book-form", { state: { id, carPrice, bikePrice, parkingName } });
     })
-    .catch(() => {
-      setErrorMessage("Invalid username or password. Try again.");
-      setLoading(false);
+    .catch((err) => {
+      // Fallback to session /login if needed
+      axios.post(`${backendUrl()}/login`, { username, password }, {
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCSRFToken() },
+        withCredentials: true,
+      })
+      .then(() => {
+        navigate("/book-form", { state: { id, carPrice, bikePrice, parkingName } });
+      })
+      .catch(() => {
+        setErrorMessage("Invalid username or password. Try again.");
+        setLoading(false);
+      });
     });
   };
 
