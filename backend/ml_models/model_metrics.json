@@ -1,0 +1,89 @@
+{
+  "model_name": "Random Forest Time-Series Demand Forecaster",
+  "dataset_rows": 87600,
+  "dataset_file": "parking_time_series_dataset.csv",
+  "features": [
+    "parking_id",
+    "total_slots",
+    "hour",
+    "sin_hour",
+    "cos_hour",
+    "day_of_week",
+    "month",
+    "is_weekend",
+    "is_holiday",
+    "temperature_c",
+    "rainfall_mm",
+    "traffic_index",
+    "lag_occupancy_1h",
+    "lag_occupancy_2h",
+    "rolling_mean_3h"
+  ],
+  "feature_importances": {
+    "traffic_index": 0.871,
+    "rolling_mean_3h": 0.1211,
+    "lag_occupancy_1h": 0.0024,
+    "lag_occupancy_2h": 0.0017,
+    "hour": 0.0009,
+    "cos_hour": 0.0008,
+    "sin_hour": 0.0007,
+    "total_slots": 0.0003,
+    "temperature_c": 0.0003,
+    "parking_id": 0.0002,
+    "day_of_week": 0.0002,
+    "month": 0.0001,
+    "is_weekend": 0.0001,
+    "rainfall_mm": 0.0001,
+    "is_holiday": 0.0
+  },
+  "mae": 3.26,
+  "rmse": 4.4,
+  "r2_score": 96.28,
+  "demand_accuracy": 82.19,
+  "demand_tiers": [
+    "VERY LOW",
+    "LOW",
+    "MODERATE",
+    "HIGH",
+    "VERY HIGH"
+  ],
+  "classification_report": {
+    "VERY LOW": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 100.0
+    },
+    "LOW": {
+      "precision": 76.5,
+      "recall": 63.5,
+      "f1-score": 69.4,
+      "support": 230100.0
+    },
+    "MODERATE": {
+      "precision": 69.3,
+      "recall": 76.6,
+      "f1-score": 72.8,
+      "support": 276100.0
+    },
+    "HIGH": {
+      "precision": 78.3,
+      "recall": 65.6,
+      "f1-score": 71.4,
+      "support": 348600.0
+    },
+    "VERY HIGH": {
+      "precision": 88.6,
+      "recall": 95.1,
+      "f1-score": 91.7,
+      "support": 897100.0
+    },
+    "weighted avg": {
+      "precision": 81.9,
+      "recall": 82.2,
+      "f1-score": 81.8,
+      "support": 1752000.0
+    }
+  },
+  "trained_timestamp": "2026-10-22T14:45:53.795208"
+}

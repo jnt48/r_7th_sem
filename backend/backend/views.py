@@ -33,6 +33,7 @@ from backend.ai_engine import (
     cluster_users,
     forecast_demand,
     get_best_visit_window,
+    get_model_metrics,
     recommend_parkings,
     build_interactions_from_bookings,
 )
@@ -1054,10 +1055,12 @@ def ai_demand_forecast(request):
     hours_ahead = int(request.GET.get('hours_ahead', 12))
     forecast    = forecast_demand(parking_id, total_slots, hours_ahead=hours_ahead)
     best_window = get_best_visit_window(parking_id, total_slots)
+    metrics     = get_model_metrics()
     return JsonResponse({
         'forecast':    forecast,
         'best_window': best_window,
         'parking_id':  parking_id,
+        'metrics':     metrics,
     }, status=200)
 
 
